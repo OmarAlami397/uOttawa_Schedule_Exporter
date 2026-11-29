@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Exam Schedule · Local test fixture</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem clamp(1rem, 2vw, 4rem);
+      color: #25292d;
+      background: #f7f7f6;
+      font: 1rem/1.45 system-ui, sans-serif;
+    }
+    main { max-width: 76rem; margin: 0 auto; }
+    h1 { margin: 0; font-size: 2rem; }
+    p { margin: .35rem 0 1.5rem; color: #4e555a; }
+    .exam-scroll { overflow-x: auto; }
+    .PSLEVEL1GRID { width: 100%; border-collapse: collapse; background: white; }
+    th, td { padding: .6rem .85rem; border-bottom: 1px solid #e1e4e6; text-align: left; }
+    th { color: white; background: #42323a; }
+    tbody tr:nth-child(even) { background: #f5f7f8; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="app_label" class="PATRANSACTIONTITLE">My Exam Schedule</h1>
+    <p>This page uses synthetic exam data. Open the extension and select <strong>Review schedule</strong>.</p>
+    <div class="exam-scroll">
+      <table class="PSLEVEL1GRID" aria-labelledby="app_label">
+        <thead>
+          <tr>
+            <th scope="col">Course</th>
+            <th scope="col">Description</th>
+            <th scope="col">Exam Type</th>
+            <th scope="col">Exam Date</th>
+            <th scope="col">Time</th>
+            <th scope="col">Room</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>FIC 1101-A00</td>
+            <td>Maps and Measurements</td>
+            <td>Practical</td>
+            <td>12/09/2030</td>
+            <td>10:30AM - 12:30PM</td>
+            <td>Demo Hall 101</td>
+          </tr>
+          <tr>
+            <td>FIC 1202-A00</td>
+            <td>Independent Design</td>
+            <td>Final</td>
+            <td>12/09/2030</td>
+            <td>12:00PM - 2:00PM</td>
+            <td>Sample Studio 204</td>
+          </tr>
+          <tr>
+            <td>FIC 1303-A00</td>
+            <td>Signals and Patterns</td>
+            <td>Final</td>
+            <td>12/12/2030</td>
+            <td>6:00PM - 9:00PM</td>
+            <td>Demo Hall 302</td>
+          </tr>
+          <tr>
+            <td>FIC 1101-A00</td>
+            <td>Maps and Measurements</td>
+            <td>Written Final</td>
+            <td>12/16/2030</td>
+            <td>9:00AM - 12:00PM</td>
+            <td>Sample Room 105</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>
