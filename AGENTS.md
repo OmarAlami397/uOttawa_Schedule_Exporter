@@ -18,8 +18,9 @@ Reviews currently live in memory; closing the popup loses edits.
 - In Windows PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`.
 - Load `dist/` with **Load unpacked** in Chrome's `chrome://extensions` developer
   mode. Reload the extension after rebuilding, then reopen its popup.
-- There are currently no test, lint, or type-check scripts. Do not assume
-  `npm test` or `npm run lint` exists.
+- `npm test` runs the Node functional tests once. `npm run test:watch` reruns
+  affected tests during development. The tests use the America/Toronto timezone.
+- There are no lint or type-check scripts.
 
 ## Code map
 
@@ -27,6 +28,8 @@ Reviews currently live in memory; closing the popup loses edits.
 - `src/App.jsx`: main/review navigation, parsing, export, and success feedback.
 - `src/hooks/useExtension.js`: active-tab schedule detection, initialization,
   Google authentication actions, and status messages.
+- `src/services/schedule-page.js` checks the active tab and looks for a supported
+  schedule title across its frames. Both initial detection and review refresh use it.
 - `src/parsers/class-parser.js` and `exam-parser.js`: inject DOM extraction
   functions into the active tab's frames and convert results to model instances.
 - `src/models/`: `ClassComponent` exposes plain public properties; `Exam` exposes
@@ -34,6 +37,8 @@ Reviews currently live in memory; closing the popup loses edits.
 - `src/state/review-state.js`: converts parsed data into editable plain records,
   groups courses, manages edits/removals/collapse state through a reducer,
   validates reviews, and converts records back to export data.
+- `src/state/review-session.js` wraps the review reducer to track the latest
+  removal, restore it on Undo, and clear undo history when a fresh review loads.
 - `src/services/schedule-preview.js`: shared calendar-date arithmetic, event
   validation, weekly occurrence generation, and overlap layout. These helpers
   are independent of Chrome APIs and DOM rendering.
@@ -84,8 +89,8 @@ Reviews currently live in memory; closing the popup loses edits.
 - Run `npm run build` (or `npm.cmd run build`) and `git diff --check` after changes.
   Check that manifest-referenced popup, worker, and icon files exist in `dist/`
   when changing packaging.
-- For calendar or reducer changes, run focused in-memory checks of affected pure
-  helpers. Cover relevant invalid inputs, noon/midnight, range boundaries,
+- For calendar or reducer changes, run `npm test` and extend the functional tests
+  for affected behavior. Cover relevant invalid inputs, noon/midnight, range boundaries,
   recurring weekdays, and daylight-saving transitions. Do not leave temporary
   QA scripts or browser profiles in the repository.
 - For UI, parser, or Chrome integration changes, manually check the unpacked
@@ -100,5 +105,5 @@ Reviews currently live in memory; closing the popup loses edits.
 `PLAN.md`, when present, is an ignored local roadmap. Consult it for relevant
 feature work, but verify implementation in source; unchecked items are planned,
 not existing features. Its next stages cover exclusions and saved drafts/reset.
-Keep `README.md` empty for now, as requested there.
+Keep installation and export instructions in [the README](README.md).
 Do not add `PLAN.md` to version control as part of routine changes.

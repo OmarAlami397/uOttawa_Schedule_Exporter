@@ -8,7 +8,16 @@ export function checkForSchedulePage() {
 
 export async function findSchedulePage() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.url || !new URL(tab.url).hostname.endsWith(".uottawa.ca")) return null;
+  if (!tab?.url) return null;
+
+  const url = new URL(tab.url);
+  if (url.protocol === "file:") {
+    if (url.hostname || !/\/uottawa-(class|exam)-schedule\.html$/.test(url.pathname)) return null;
+    const extension = await chrome.management.getSelf();
+    if (extension.installType !== "development") return null;
+  } else if (!url.hostname.endsWith(".uottawa.ca")) {
+    return null;
+  }
 
   const results = await chrome.scripting.executeScript({
     target: { tabId: tab.id, allFrames: true },
