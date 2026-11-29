@@ -4,7 +4,7 @@ A Chrome extension that turns your uoZone class or exam schedule into an iCalend
 
 ## Install in Chrome
 
-1. Install Node.js **22.12.0 or newer** and npm. From the project directory, run the following commands. If PowerShell blocks `npm.ps1`, use `npm.cmd` in place of `npm`.
+1. Install Node.js **22.12.0 or newer** and npm. From the project directory, run the following commands.
 
    ```sh
    npm ci
