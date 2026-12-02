@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CLASS_PAGE, eventsWithCourseNames, validateReview } from "../state/review-state.js";
+import { savedAtLabel } from "../services/draft-storage.js";
 import { addDays, buildWeekPreview, clampPreviewWeek, initialPreviewWeek, preparePreview } from "../services/schedule-preview.js";
 import WeeklyPreview from "./WeeklyPreview.jsx";
 import BrandHeading from "./BrandHeading.jsx";
@@ -8,12 +9,14 @@ import { componentLabel } from "../services/event-summary.js";
 
 const UNDO_TIMEOUT_MS = 10_000;
 
-export default function ExportReview({ review, pageType, dispatch, onConfirm, onCancel, onRefresh, lastRemoval, onUndoRemoval }) {
+export default function ExportReview({ review, pageType, dispatch, onConfirm, onCancel, onRefresh, lastRemoval, onUndoRemoval, savedAt, restored }) {
   const isClass = pageType === CLASS_PAGE;
   const [attempted, setAttempted] = useState(false);
   const [exportError, setExportError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshNotice, setRefreshNotice] = useState(null);
+  const [refreshNotice, setRefreshNotice] = useState(() => (
+    restored ? { message: "Restored your saved review.", error: false } : null
+  ));
   const [activeTab, setActiveTab] = useState("edit");
   const events = useMemo(() => eventsWithCourseNames(review), [review]);
   const prepared = useMemo(() => preparePreview(events, isClass ? "class" : "exam"), [events, isClass]);
@@ -164,6 +167,7 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
         <BrandHeading as="h2" id="export-title" ref={headingRef} tabIndex={-1}>Review {isClass ? "class" : "exam"} schedule</BrandHeading>
         <p id="export-count" role="status" aria-live="polite">
           {review.courses.length} {review.courses.length === 1 ? "course" : "courses"} · {review.events.length} {isClass ? "recurring" : "exam"} {review.events.length === 1 ? "event" : "events"}
+          {savedAt && <span className="popup-saved-note"> · saved {savedAtLabel(savedAt)}</span>}
         </p>
       </header>
       <div className="popup-refresh-tools">

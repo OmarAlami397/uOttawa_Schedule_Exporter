@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { CLASS_PAGE } from "../state/review-state.js";
+import { savedAtLabel } from "../services/draft-storage.js";
 import BrandHeading from "./BrandHeading.jsx";
 
 function detectionCopy(phase, pageType) {
@@ -30,6 +31,8 @@ export default function MainView({
   onStart,
   onRetry,
   exportResult,
+  draft,
+  onDiscard,
   onResumeReview,
 }) {
   const { user, pageType, busy, status, signIn, signOut } = extension;
@@ -90,7 +93,28 @@ export default function MainView({
 
           {!waiting && (
             <div className="button-container">
-              {ready ? (
+              {draft && (
+                <p className="popup-draft-meta">
+                  {draft.pageType === CLASS_PAGE ? "Class schedule" : "Exam schedule"} · saved {savedAtLabel(draft.savedAt)}
+                </p>
+              )}
+              {draft ? (
+                <>
+                  <button type="button" className="primary popup-resume-draft" onClick={onResumeReview}>
+                    Resume review
+                  </button>
+                  <div className="popup-draft-actions">
+                    {ready && (
+                      <button type="button" className="secondary popup-new-review" disabled={busy} onClick={onStart}>
+                        Start a new review
+                      </button>
+                    )}
+                    <button type="button" className="secondary popup-discard-draft" disabled={busy} onClick={onDiscard}>
+                      Discard
+                    </button>
+                  </div>
+                </>
+              ) : ready ? (
                 <>
                   <button id="exportAsICSButton" type="button" className="primary" disabled={busy} onClick={onStart}>
                     Review schedule

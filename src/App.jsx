@@ -1,8 +1,9 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { parseClassTable } from "./parsers/class-parser.js";
 import { parseExamTable } from "./parsers/exam-parser.js";
 import { exportToIcs } from "./services/ics-export.js";
 import { findSchedulePage } from "./services/schedule-page.js";
+import { clearDraft, loadDraft, saveDraft } from "./services/draft-storage.js";
 import ExportReview from "./components/ExportReview.jsx";
 import MainView from "./components/MainView.jsx";
 import {
@@ -20,7 +21,40 @@ export default function App() {
   const [view, setView] = useState("main");
   const [readPhase, setReadPhase] = useState(null);
   const [exportResult, setExportResult] = useState(null);
+  const [reviewPageType, setReviewPageType] = useState(null);
+  const [draftInfo, setDraftInfo] = useState(null);
+  const [restored, setRestored] = useState(false);
   const phase = readPhase ?? extension.phase;
+
+  // Restore a saved draft so closing and reopening the popup keeps the review.
+  useEffect(() => {
+    let cancelled = false;
+    loadDraft()
+      .then((saved) => {
+        if (cancelled || !saved) return;
+        dispatch({ type: "reset", review: saved.review });
+        setReviewPageType(saved.pageType);
+        setDraftInfo({ pageType: saved.pageType, savedAt: saved.savedAt });
+        setRestored(true);
+        setView(saved.view);
+      })
+      .catch((error) => console.error("Draft loading error:", error));
+    return () => { cancelled = true; };
+  }, []);
+
+  // Autosave after edits settle. Only a parsed or restored review becomes a draft.
+  useEffect(() => {
+    if (!reviewPageType) return;
+    const draft = { pageType: reviewPageType, view, savedAt: Date.now(), review };
+    const timeout = setTimeout(() => {
+      saveDraft(draft)
+        .then(() => {
+          if (extension.mounted.current) setDraftInfo({ pageType: reviewPageType, savedAt: draft.savedAt });
+        })
+        .catch((error) => console.error("Draft saving error:", error));
+    }, 300);
+    return () => clearTimeout(timeout);
+  }, [review, view, reviewPageType]);
 
   async function startExport() {
     if (extension.busy || readPhase === "reading" || !extension.pageType) return;
@@ -44,6 +78,7 @@ export default function App() {
         type: "reset",
         review: createReview(data, extension.pageType),
       });
+      setReviewPageType(extension.pageType);
       setReadPhase(null);
       setView("exporting");
     } catch (error) {
@@ -54,8 +89,8 @@ export default function App() {
 
   async function refreshCourses() {
     const page = await findSchedulePage();
-    if (!page || page.pageType !== extension.pageType) {
-      throw new Error(`Open ${extension.pageType} in uoZone, then refresh again.`);
+    if (!page || page.pageType !== reviewPageType) {
+      throw new Error(`Open ${reviewPageType} in uoZone, then refresh again.`);
     }
 
     const data = page.pageType === CLASS_PAGE
@@ -68,12 +103,13 @@ export default function App() {
     }
 
     dispatch({ type: "reset", review: createReview(data, page.pageType) });
+    setReviewPageType(page.pageType);
     setExportResult(null);
     extension.setStatus("");
   }
 
   function confirmExport() {
-    const { pageType } = extension;
+    const pageType = reviewPageType;
     const filename = pageType === CLASS_PAGE ? "uOttawa_Class_Schedule.ics" : "uOttawa_Exam_Schedule.ics";
     const eventCount = exportToIcs(toExportData(review, pageType), pageType, { filename });
 
@@ -91,6 +127,22 @@ export default function App() {
     extension.setStatus("");
   }
 
+  async function discardDraft() {
+    try {
+      await clearDraft();
+      if (!extension.mounted.current) return;
+      dispatch({ type: "reset", review: emptyReview });
+      setDraftInfo(null);
+      setReviewPageType(null);
+      setRestored(false);
+      setView("main");
+      extension.setStatus("Saved review discarded.");
+    } catch (error) {
+      console.error("Draft discard failed:", error);
+      if (extension.mounted.current) extension.setStatus("Couldn't discard the saved review.");
+    }
+  }
+
   return view === "main" ? (
     <MainView
       extension={extension}
@@ -98,13 +150,17 @@ export default function App() {
       onStart={startExport}
       onRetry={readPhase ? startExport : extension.checkAgain}
       exportResult={exportResult}
+      draft={draftInfo}
+      onDiscard={discardDraft}
       onResumeReview={() => setView("exporting")}
     />
   ) : (
     <ExportReview
       review={review}
-      pageType={extension.pageType}
+      pageType={reviewPageType}
       dispatch={dispatch}
+      savedAt={draftInfo?.savedAt}
+      restored={restored}
       lastRemoval={lastRemoval}
       onUndoRemoval={() => dispatch({ type: "undo-remove" })}
       onConfirm={confirmExport}
