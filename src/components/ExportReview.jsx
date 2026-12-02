@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CLASS_PAGE, eventsWithCourseNames, validateReview } from "../state/review-state.js";
-import { savedAtLabel } from "../services/draft-storage.js";
 import { addDays, buildWeekPreview, clampPreviewWeek, initialPreviewWeek, preparePreview } from "../services/schedule-preview.js";
 import WeeklyPreview from "./WeeklyPreview.jsx";
 import BrandHeading from "./BrandHeading.jsx";
@@ -9,7 +8,7 @@ import { componentLabel } from "../services/event-summary.js";
 
 const UNDO_TIMEOUT_MS = 10_000;
 
-export default function ExportReview({ review, pageType, dispatch, onConfirm, onCancel, onRefresh, lastRemoval, onUndoRemoval, savedAt, restored, saveError }) {
+export default function ExportReview({ review, pageType, dispatch, onConfirm, onCancel, onRefresh, lastRemoval, onUndoRemoval, savedLabel, restored, saveError }) {
   const isClass = pageType === CLASS_PAGE;
   const [attempted, setAttempted] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -174,7 +173,7 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
           <p id="export-count" role="status" aria-live="polite">
             {review.courses.length} {review.courses.length === 1 ? "course" : "courses"} · {review.events.length} {isClass ? "recurring" : "exam"} {review.events.length === 1 ? "event" : "events"}
           </p>
-          {savedAt && <p className="popup-saved-note">Saved {savedAtLabel(savedAt)}</p>}
+          {savedLabel && <p className="popup-saved-note">Saved {savedLabel}</p>}
         </div>
       </header>
       <div className="popup-refresh-tools">

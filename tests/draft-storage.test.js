@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { clearDraft, isValidDraft, loadDraft, saveDraft } from "../src/services/draft-storage.js";
+import { clearDraft, isValidDraft, loadDraft, planDraft, savedAtLabel, saveDraft } from "../src/services/draft-storage.js";
 import { CLASS_PAGE, createReview, emptyReview, toExportData } from "../src/state/review-state.js";
 import { createReviewSession, reviewSessionReducer } from "../src/state/review-session.js";
 import { classRow } from "./helpers/schedule-fixtures.js";
@@ -18,12 +18,16 @@ function mockDraftStorage(initial = {}) {
   return data;
 }
 
-function linkedDraft(eventPatch = {}, coursePatch = {}) {
+function baseDraft(overrides = {}) {
+  return { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [], events: [] }, ...overrides };
+}
+
+function linkedDraft(eventPatch = {}, coursePatch = {}, view = "exporting") {
   return {
-    pageType: CLASS_PAGE, view: "exporting", savedAt: 1,
+    pageType: CLASS_PAGE, view, savedAt: 1,
     review: {
       courses: [{ id: "course-0", code: "FIC 1101", courseName: "Intro", ...coursePatch }],
-      events: [{ id: "event-0", courseId: "course-0", courseCode: "FIC 1101-A01", component: "Lecture", examType: "", ...eventPatch }],
+      events: [{ id: "event-0", courseId: "course-0", courseCode: "FIC 1101-A01", component: "Lecture", examType: "", room: "Room A", ...eventPatch }],
     },
   };
 }
@@ -54,16 +58,17 @@ test("corrupted drafts load as null instead of crashing the popup", async () => 
   const cases = [
     null,
     "not a draft",
-    { pageType: "My Weird Page", view: "exporting", savedAt: 1, review: { courses: [], events: [] } },
-    { pageType: CLASS_PAGE, view: "settings", savedAt: 1, review: { courses: [], events: [] } },
-    { pageType: CLASS_PAGE, view: "exporting", savedAt: "yesterday", review: { courses: [], events: [] } },
-    { pageType: CLASS_PAGE, view: "exporting", savedAt: NaN, review: { courses: [], events: [] } },
-    { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [] } },
-    { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [], events: [{ room: "no id" }] } },
-    { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [null], events: [] } },
+    baseDraft({ pageType: "My Weird Page" }),
+    baseDraft({ view: "settings" }),
+    baseDraft({ savedAt: "yesterday" }),
+    baseDraft({ savedAt: NaN }),
+    { ...baseDraft(), review: { courses: [] } },
+    baseDraft({ review: { courses: [], events: [{ room: "no id" }] } }),
+    baseDraft({ review: { courses: [null], events: [] } }),
     linkedDraft({ courseId: "course-9" }),
     linkedDraft({ courseCode: 123 }),
     linkedDraft({ component: {} }),
+    linkedDraft({ room: {} }),
     linkedDraft({}, { courseName: {} }),
   ];
 
@@ -72,22 +77,25 @@ test("corrupted drafts load as null instead of crashing the popup", async () => 
     expect(await loadDraft()).toBeNull();
   }
 
-  expect(isValidDraft({
-    pageType: CLASS_PAGE, view: "main", savedAt: 1,
-    review: {
-      courses: [{ id: "course-0", code: "FIC 1101", courseName: "Intro" }],
-      events: [{ id: "event-0", courseId: "course-0", courseCode: "FIC 1101-A01", component: "Lecture", examType: "" }],
-    },
-  })).toBe(true);
+  expect(isValidDraft(linkedDraft({}, {}, "main"))).toBe(true);
+});
+
+test("planDraft skips unchanged content, preserves timestamps on view flips, and stamps fresh edits", () => {
+  const review = { courses: [], events: [] };
+  const lastSaved = { review, view: "main", savedAt: 5 };
+  expect(planDraft(lastSaved, CLASS_PAGE, "main", review)).toBeNull();
+  expect(planDraft(lastSaved, CLASS_PAGE, "exporting", review)).toMatchObject({ view: "exporting", savedAt: 5 });
+  const fresh = { courses: [{ id: "course-0", code: "FIC 1101", courseName: "Intro" }], events: [] };
+  expect(planDraft(lastSaved, CLASS_PAGE, "main", fresh).savedAt).toBeGreaterThan(5);
+});
+
+test("savedAtLabel matches the popup's en-CA date style", () => {
+  expect(savedAtLabel(new Date(2025, 6, 4, 14, 5).getTime())).toBe("Jul 4 at 14:05");
 });
 
 test("discard clears the stored draft", async () => {
   const data = mockDraftStorage();
-  await saveDraft({
-    pageType: CLASS_PAGE, view: "main", savedAt: 2,
-    review: { courses: [{ id: "course-0", code: "FIC 1101" }], events: [{ id: "event-0", courseId: "course-0" }] },
-  });
-
+  await saveDraft(linkedDraft());
   await clearDraft();
   expect(await loadDraft()).toBeNull();
   expect(data.draftReview).toBeUndefined();

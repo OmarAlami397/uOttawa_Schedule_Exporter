@@ -3,7 +3,7 @@ import { parseClassTable } from "./parsers/class-parser.js";
 import { parseExamTable } from "./parsers/exam-parser.js";
 import { exportToIcs } from "./services/ics-export.js";
 import { findSchedulePage } from "./services/schedule-page.js";
-import { clearDraft, loadDraft, saveDraft } from "./services/draft-storage.js";
+import { clearDraft, loadDraft, planDraft, savedAtLabel, saveDraft } from "./services/draft-storage.js";
 import ExportReview from "./components/ExportReview.jsx";
 import MainView from "./components/MainView.jsx";
 import {
@@ -25,6 +25,7 @@ export default function App() {
   const [draftInfo, setDraftInfo] = useState(null);
   const [restored, setRestored] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [discarding, setDiscarding] = useState(false);
   const saveTimer = useRef(null);
   const lastSaved = useRef(null);
   const pendingDraft = useRef(null);
@@ -38,10 +39,10 @@ export default function App() {
       .then((saved) => {
         if (cancelled || !saved || ownsReview.current) return;
         ownsReview.current = true;
-        lastSaved.current = { review: saved.review, view: saved.view };
+        lastSaved.current = { review: saved.review, view: saved.view, savedAt: saved.savedAt };
         dispatch({ type: "reset", review: saved.review });
         setReviewPageType(saved.pageType);
-        setDraftInfo({ pageType: saved.pageType, savedAt: saved.savedAt });
+        setDraftInfo({ label: savedAtLabel(saved.savedAt) });
         setRestored(true);
         setView(saved.view);
       })
@@ -55,23 +56,20 @@ export default function App() {
   // Autosave after edits settle. Only a parsed or restored review becomes a draft.
   useEffect(() => {
     if (!reviewPageType) return;
-    const sameReview = lastSaved.current?.review === review;
-    const unchanged = sameReview && lastSaved.current?.view === view;
-    if (unchanged) {
+    const draft = planDraft(lastSaved.current, reviewPageType, view, review);
+    if (!draft) {
       // The cleared timer may have queued a draft from the abandoned change, so drop it.
       pendingDraft.current = null;
       return;
     }
-    const preservedAt = sameReview ? draftInfo?.savedAt : null;
-    const draft = { pageType: reviewPageType, view, savedAt: preservedAt ?? Date.now(), review };
     pendingDraft.current = draft;
     const timeout = setTimeout(() => {
       pendingDraft.current = null;
       saveDraft(draft)
         .then(() => {
           if (!extension.mounted.current || !ownsReview.current) return;
-          lastSaved.current = { review, view };
-          setDraftInfo({ pageType: reviewPageType, savedAt: draft.savedAt });
+          lastSaved.current = { review, view, savedAt: draft.savedAt };
+          setDraftInfo({ label: savedAtLabel(draft.savedAt) });
           setSaveError("");
         })
         .catch((error) => {
@@ -83,7 +81,7 @@ export default function App() {
     }, 300);
     saveTimer.current = timeout;
     return () => clearTimeout(timeout);
-  }, [review, view, reviewPageType, draftInfo]);
+  }, [review, view, reviewPageType]);
 
   // Persist pending edits when the popup closes inside the debounce window.
   // Closing unloads the popup without React cleanup, so pagehide is the hook.
@@ -174,7 +172,9 @@ export default function App() {
   }
 
   async function discardDraft() {
-    // Clear the pending autosave before storage removal so a queued write cannot resurrect the draft.
+    // Block draft actions during removal so a Resume or Start click cannot land inside the race,
+    // and clear the pending autosave before storage removal so a queued write cannot resurrect the draft.
+    setDiscarding(true);
     clearTimeout(saveTimer.current);
     lastSaved.current = null;
     pendingDraft.current = null;
@@ -194,6 +194,8 @@ export default function App() {
       // The draft survived the failed deletion, so the session keeps owning its review.
       ownsReview.current = true;
       if (extension.mounted.current) extension.setStatus("Couldn't discard the saved review.");
+    } finally {
+      if (extension.mounted.current) setDiscarding(false);
     }
   }
 
@@ -205,16 +207,18 @@ export default function App() {
       onRetry={readPhase ? startExport : extension.checkAgain}
       exportResult={exportResult}
       draft={draftInfo}
+      draftPageType={reviewPageType}
       onDiscard={discardDraft}
       onResumeReview={() => setView("exporting")}
       saveError={saveError}
+      discarding={discarding}
     />
   ) : (
     <ExportReview
       review={review}
       pageType={reviewPageType}
       dispatch={dispatch}
-      savedAt={draftInfo?.savedAt}
+      savedLabel={draftInfo?.label}
       restored={restored}
       saveError={saveError}
       lastRemoval={lastRemoval}

@@ -1,4 +1,4 @@
-import { CLASS_PAGE, EXAM_PAGE } from "../state/review-state.js";
+import { CLASS_PAGE, EXAM_PAGE, isValidReviewRecords } from "../state/review-state.js";
 
 const DRAFT_KEY = "draftReview";
 
@@ -7,21 +7,20 @@ export function isValidDraft(draft) {
   if (![CLASS_PAGE, EXAM_PAGE].includes(draft.pageType)) return false;
   if (draft.view !== "main" && draft.view !== "exporting") return false;
   if (!Number.isFinite(draft.savedAt)) return false;
-  const courses = draft.review?.courses;
-  const events = draft.review?.events;
-  if (!Array.isArray(courses) || !Array.isArray(events)) return false;
-  if (!courses.every((course) => typeof course?.id === "string" && typeof course?.code === "string"
-    && typeof course?.courseName === "string")) return false;
-  const courseIds = new Set(courses.map((course) => course.id));
-  // Values rendered directly must stay strings so a damaged draft cannot crash the popup.
-  return events.every((event) => typeof event?.id === "string" && courseIds.has(event.courseId)
-    && typeof event?.courseCode === "string" && typeof event?.component === "string" && typeof event?.examType === "string");
+  return isValidReviewRecords(draft.review);
+}
+
+export function planDraft(lastSaved, pageType, view, review) {
+  const sameReview = lastSaved?.review === review;
+  // Unchanged content saves nothing; a view-only change keeps the original timestamp.
+  if (sameReview && lastSaved?.view === view) return null;
+  return { pageType, view, savedAt: sameReview ? lastSaved.savedAt ?? Date.now() : Date.now(), review };
 }
 
 export function savedAtLabel(savedAt) {
   const date = new Date(savedAt);
-  const day = date.toLocaleDateString([], { month: "short", day: "numeric" });
-  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const day = date.toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+  const time = date.toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", hourCycle: "h23" });
   return `${day} at ${time}`;
 }
 

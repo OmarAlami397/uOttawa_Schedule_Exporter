@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
 import { CLASS_PAGE } from "../state/review-state.js";
-import { savedAtLabel } from "../services/draft-storage.js";
 import BrandHeading from "./BrandHeading.jsx";
 
 function detectionCopy(phase, pageType) {
@@ -32,21 +31,24 @@ export default function MainView({
   onRetry,
   exportResult,
   draft,
+  draftPageType,
   onDiscard,
   onResumeReview,
   saveError,
+  discarding,
 }) {
   const { user, pageType, busy, status, signIn, signOut } = extension;
   const waiting = phase === "checking" || phase === "reading";
   const ready = phase === "ready" && Boolean(pageType);
   const needsRetry = ["unsupported", "check-error", "error", "empty"].includes(phase);
+  const retryLabel = phase === "unsupported" ? "Check again" : "Try again";
   const copy = detectionCopy(phase, pageType);
   const isClassExport = exportResult?.pageType === CLASS_PAGE;
   const accountActionRef = useRef(null);
   const resultHeadingRef = useRef(null);
   const accountFocusRequested = useRef(false);
   const statusRef = useRef(null);
-  const prevDraft = useRef(draft);
+  const discardFocusRequested = useRef(false);
 
   useLayoutEffect(() => {
     if (exportResult) resultHeadingRef.current?.focus();
@@ -60,12 +62,10 @@ export default function MainView({
 
   // Discarding unmounts the draft buttons, so focus moves to the status message.
   useLayoutEffect(() => {
-    const hadDraft = prevDraft.current;
-    prevDraft.current = draft;
-    if (hadDraft && !draft && status) {
-      statusRef.current?.focus({ preventScroll: true });
-    }
-  }, [draft]);
+    if (!discardFocusRequested.current || !status) return;
+    discardFocusRequested.current = false;
+    statusRef.current?.focus({ preventScroll: true });
+  }, [status]);
 
   function changeAccount(action) {
     accountFocusRequested.current = true;
@@ -108,23 +108,23 @@ export default function MainView({
               {draft ? (
                 <>
                   <p className="popup-draft-meta">
-                    {draft.pageType === CLASS_PAGE ? "Class schedule" : "Exam schedule"} · saved {savedAtLabel(draft.savedAt)}
+                    {draftPageType === CLASS_PAGE ? "Class schedule" : "Exam schedule"} · saved {draft.label}
                   </p>
-                  <button type="button" className="primary popup-resume-draft" disabled={busy} onClick={onResumeReview}>
+                  <button type="button" className="primary popup-resume-draft" disabled={busy || discarding} onClick={onResumeReview}>
                     Resume review
                   </button>
                   <div className="popup-draft-actions">
                     {ready && (
-                      <button type="button" className="secondary popup-new-review" disabled={busy} onClick={onStart}>
+                      <button type="button" className="secondary popup-new-review" disabled={busy || discarding} onClick={onStart}>
                         Start a new review
                       </button>
                     )}
-                    <button type="button" className="secondary popup-discard-draft" disabled={busy} onClick={onDiscard}>
+                    <button type="button" className="secondary popup-discard-draft" disabled={busy || discarding} onClick={() => { discardFocusRequested.current = true; onDiscard(); }}>
                       Discard
                     </button>
                     {needsRetry && (
-                      <button type="button" className="secondary popup-retry" disabled={busy} onClick={onRetry}>
-                        {phase === "unsupported" ? "Check again" : "Try again"}
+                      <button type="button" className="secondary popup-retry" disabled={busy || discarding} onClick={onRetry}>
+                        {retryLabel}
                       </button>
                     )}
                   </div>
@@ -138,7 +138,7 @@ export default function MainView({
                 </>
               ) : needsRetry ? (
                 <button type="button" className="primary popup-retry" disabled={busy} onClick={onRetry}>
-                  {phase === "unsupported" ? "Check again" : "Try again"}
+                  {retryLabel}
                 </button>
               ) : null}
             </div>
