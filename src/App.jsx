@@ -24,8 +24,11 @@ export default function App() {
   const [reviewPageType, setReviewPageType] = useState(null);
   const [draftInfo, setDraftInfo] = useState(null);
   const [restored, setRestored] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const saveTimer = useRef(null);
   const lastSaved = useRef(null);
+  const pendingDraft = useRef(null);
+  const ownsReview = useRef(false);
   const phase = readPhase ?? extension.phase;
 
   // Restore a saved draft so closing and reopening the popup keeps the review.
@@ -33,7 +36,8 @@ export default function App() {
     let cancelled = false;
     loadDraft()
       .then((saved) => {
-        if (cancelled || !saved) return;
+        if (cancelled || !saved || ownsReview.current) return;
+        ownsReview.current = true;
         lastSaved.current = { review: saved.review, view: saved.view };
         dispatch({ type: "reset", review: saved.review });
         setReviewPageType(saved.pageType);
@@ -41,29 +45,52 @@ export default function App() {
         setRestored(true);
         setView(saved.view);
       })
-      .catch((error) => console.error("Draft loading error:", error));
+      .catch((error) => {
+        console.error("Draft loading error:", error);
+        if (!cancelled) extension.setStatus("Couldn't load your saved review.");
+      });
     return () => { cancelled = true; };
   }, []);
 
   // Autosave after edits settle. Only a parsed or restored review becomes a draft.
   useEffect(() => {
     if (!reviewPageType) return;
+    const unchanged = lastSaved.current?.review === review && lastSaved.current?.view === view;
+    if (unchanged) return;
+    const preservedAt = lastSaved.current?.review === review ? draftInfo?.savedAt : null;
+    const draft = { pageType: reviewPageType, view, savedAt: preservedAt ?? Date.now(), review };
+    pendingDraft.current = draft;
     const timeout = setTimeout(() => {
-      const unchanged = lastSaved.current?.review === review && lastSaved.current?.view === view;
-      if (unchanged) return;
-      const sameReview = lastSaved.current?.review === review && draftInfo?.savedAt;
-      const savedAt = sameReview ? draftInfo.savedAt : Date.now();
-      saveDraft({ pageType: reviewPageType, view, savedAt, review })
+      pendingDraft.current = null;
+      saveDraft(draft)
         .then(() => {
-          if (!extension.mounted.current) return;
+          if (!extension.mounted.current || !ownsReview.current) return;
           lastSaved.current = { review, view };
-          setDraftInfo({ pageType: reviewPageType, savedAt });
+          setDraftInfo({ pageType: reviewPageType, savedAt: draft.savedAt });
+          setSaveError("");
         })
-        .catch((error) => console.error("Draft saving error:", error));
+        .catch((error) => {
+          console.error("Draft saving error:", error);
+          if (extension.mounted.current && ownsReview.current) {
+            setSaveError("Couldn't save your review. Closing the popup may lose your edits.");
+          }
+        });
     }, 300);
     saveTimer.current = timeout;
     return () => clearTimeout(timeout);
   }, [review, view, reviewPageType, draftInfo]);
+
+  // Persist pending edits when the popup closes inside the debounce window.
+  // Closing unloads the popup without React cleanup, so pagehide is the hook.
+  useEffect(() => {
+    const flush = () => {
+      const pending = pendingDraft.current;
+      pendingDraft.current = null;
+      if (pending) saveDraft(pending).catch(() => {});
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
 
   async function startExport() {
     if (extension.busy || readPhase === "reading" || !extension.pageType) return;
@@ -89,6 +116,7 @@ export default function App() {
       });
       setReviewPageType(extension.pageType);
       setRestored(false);
+      ownsReview.current = true;
       setReadPhase(null);
       setView("exporting");
     } catch (error) {
@@ -129,12 +157,14 @@ export default function App() {
     setExportResult({ filename, eventCount, pageType });
     dispatch({ type: "dismiss-removal" });
     setView("main");
+    setRestored(false);
   }
 
   function cancelExport() {
     dispatch({ type: "dismiss-removal" });
     setView("main");
     setExportResult(null);
+    setRestored(false);
     extension.setStatus("");
   }
 
@@ -142,6 +172,8 @@ export default function App() {
     // Clear the pending autosave before storage removal so a queued write cannot resurrect the draft.
     clearTimeout(saveTimer.current);
     lastSaved.current = null;
+    pendingDraft.current = null;
+    ownsReview.current = false;
     try {
       await clearDraft();
       if (!extension.mounted.current) return;
@@ -149,10 +181,13 @@ export default function App() {
       setDraftInfo(null);
       setReviewPageType(null);
       setRestored(false);
+      setSaveError("");
       setView("main");
       extension.setStatus("Saved review discarded.");
     } catch (error) {
       console.error("Draft discard failed:", error);
+      // The draft survived the failed deletion, so the session keeps owning its review.
+      ownsReview.current = true;
       if (extension.mounted.current) extension.setStatus("Couldn't discard the saved review.");
     }
   }
@@ -175,6 +210,7 @@ export default function App() {
       dispatch={dispatch}
       savedAt={draftInfo?.savedAt}
       restored={restored}
+      saveError={saveError}
       lastRemoval={lastRemoval}
       onUndoRemoval={() => dispatch({ type: "undo-remove" })}
       onConfirm={confirmExport}

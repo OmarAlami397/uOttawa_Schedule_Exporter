@@ -9,7 +9,7 @@ import { componentLabel } from "../services/event-summary.js";
 
 const UNDO_TIMEOUT_MS = 10_000;
 
-export default function ExportReview({ review, pageType, dispatch, onConfirm, onCancel, onRefresh, lastRemoval, onUndoRemoval, savedAt, restored }) {
+export default function ExportReview({ review, pageType, dispatch, onConfirm, onCancel, onRefresh, lastRemoval, onUndoRemoval, savedAt, restored, saveError }) {
   const isClass = pageType === CLASS_PAGE;
   const [attempted, setAttempted] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -170,10 +170,12 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
     <form id="exporting-view" onSubmit={confirm} noValidate>
       <header className="review-heading">
         <BrandHeading as="h2" id="export-title" ref={headingRef} tabIndex={-1}>Review {isClass ? "class" : "exam"} schedule</BrandHeading>
-        <p id="export-count" role="status" aria-live="polite">
-          {review.courses.length} {review.courses.length === 1 ? "course" : "courses"} · {review.events.length} {isClass ? "recurring" : "exam"} {review.events.length === 1 ? "event" : "events"}
-        </p>
-        {savedAt && <p className="popup-saved-note">Saved {savedAtLabel(savedAt)}</p>}
+        <div className="review-heading-meta">
+          <p id="export-count" role="status" aria-live="polite">
+            {review.courses.length} {review.courses.length === 1 ? "course" : "courses"} · {review.events.length} {isClass ? "recurring" : "exam"} {review.events.length === 1 ? "event" : "events"}
+          </p>
+          {savedAt && <p className="popup-saved-note">Saved {savedAtLabel(savedAt)}</p>}
+        </div>
       </header>
       <div className="popup-refresh-tools">
         <p id="refresh-help">Re-read the schedule page and replace edits and removals.</p>
@@ -186,6 +188,7 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
         role={refreshNotice?.error ? "alert" : "status"} aria-atomic="true">
         {refreshing ? "Reading the schedule page..." : refreshNotice?.message}
       </p>
+      {saveError && <p className="export-error" role="alert">{saveError}</p>}
       <fieldset className="review-body" disabled={refreshing} aria-busy={refreshing} aria-label="Schedule events">
         <div className="review-tabs" role="tablist" aria-label="Schedule review">
           {[["edit", "Edit events"], ["preview", "Weekly preview"]].map(([tab, label]) => (
