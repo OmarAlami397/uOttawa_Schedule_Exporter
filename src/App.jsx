@@ -56,7 +56,11 @@ export default function App() {
   useEffect(() => {
     if (!reviewPageType) return;
     const unchanged = lastSaved.current?.review === review && lastSaved.current?.view === view;
-    if (unchanged) return;
+    if (unchanged) {
+      // The cleared timer may have queued a draft from the abandoned change, so drop it.
+      pendingDraft.current = null;
+      return;
+    }
     const preservedAt = lastSaved.current?.review === review ? draftInfo?.savedAt : null;
     const draft = { pageType: reviewPageType, view, savedAt: preservedAt ?? Date.now(), review };
     pendingDraft.current = draft;
@@ -202,6 +206,7 @@ export default function App() {
       draft={draftInfo}
       onDiscard={discardDraft}
       onResumeReview={() => setView("exporting")}
+      saveError={saveError}
     />
   ) : (
     <ExportReview

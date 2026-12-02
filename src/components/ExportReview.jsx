@@ -60,8 +60,8 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
 
   useLayoutEffect(() => {
     if (!noticeFocus.current) return;
-    noticeFocus.current = false;
     if (!refreshing && refreshNotice) {
+      noticeFocus.current = false;
       refreshRef.current?.focus({ preventScroll: true });
     }
   }, [refreshing, refreshNotice]);

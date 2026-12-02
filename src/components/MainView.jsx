@@ -34,6 +34,7 @@ export default function MainView({
   draft,
   onDiscard,
   onResumeReview,
+  saveError,
 }) {
   const { user, pageType, busy, status, signIn, signOut } = extension;
   const waiting = phase === "checking" || phase === "reading";
@@ -137,6 +138,7 @@ export default function MainView({
       )}
 
       {!waiting && status && <p className="popup-session-status" role="status">{status}</p>}
+      {!waiting && saveError && <p className="export-error" role="alert">{saveError}</p>}
 
       {!waiting && (
         <section className="popup-account" aria-labelledby="popup-account-heading">
