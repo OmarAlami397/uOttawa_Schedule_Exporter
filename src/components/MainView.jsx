@@ -94,13 +94,11 @@ export default function MainView({
 
           {!waiting && (
             <div className="button-container">
-              {draft && (
-                <p className="popup-draft-meta">
-                  {draft.pageType === CLASS_PAGE ? "Class schedule" : "Exam schedule"} · saved {savedAtLabel(draft.savedAt)}
-                </p>
-              )}
               {draft ? (
                 <>
+                  <p className="popup-draft-meta">
+                    {draft.pageType === CLASS_PAGE ? "Class schedule" : "Exam schedule"} · saved {savedAtLabel(draft.savedAt)}
+                  </p>
                   <button type="button" className="primary popup-resume-draft" disabled={busy} onClick={onResumeReview}>
                     Resume review
                   </button>

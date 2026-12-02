@@ -55,13 +55,14 @@ export default function App() {
   // Autosave after edits settle. Only a parsed or restored review becomes a draft.
   useEffect(() => {
     if (!reviewPageType) return;
-    const unchanged = lastSaved.current?.review === review && lastSaved.current?.view === view;
+    const sameReview = lastSaved.current?.review === review;
+    const unchanged = sameReview && lastSaved.current?.view === view;
     if (unchanged) {
       // The cleared timer may have queued a draft from the abandoned change, so drop it.
       pendingDraft.current = null;
       return;
     }
-    const preservedAt = lastSaved.current?.review === review ? draftInfo?.savedAt : null;
+    const preservedAt = sameReview ? draftInfo?.savedAt : null;
     const draft = { pageType: reviewPageType, view, savedAt: preservedAt ?? Date.now(), review };
     pendingDraft.current = draft;
     const timeout = setTimeout(() => {

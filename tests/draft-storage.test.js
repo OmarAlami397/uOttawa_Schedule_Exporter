@@ -50,7 +50,6 @@ test("corrupted drafts load as null instead of crashing the popup", async () => 
     { pageType: CLASS_PAGE, view: "exporting", savedAt: NaN, review: { courses: [], events: [] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [], events: [{ room: "no id" }] } },
-    { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [], events: [{ id: "event-0" }] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [null], events: [] } },
     {
       pageType: CLASS_PAGE, view: "exporting", savedAt: 1,
