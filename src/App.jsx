@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { parseClassTable } from "./parsers/class-parser.js";
 import { parseExamTable } from "./parsers/exam-parser.js";
 import { exportToIcs } from "./services/ics-export.js";
@@ -24,6 +24,8 @@ export default function App() {
   const [reviewPageType, setReviewPageType] = useState(null);
   const [draftInfo, setDraftInfo] = useState(null);
   const [restored, setRestored] = useState(false);
+  const saveTimer = useRef(null);
+  const lastSaved = useRef(null);
   const phase = readPhase ?? extension.phase;
 
   // Restore a saved draft so closing and reopening the popup keeps the review.
@@ -32,6 +34,7 @@ export default function App() {
     loadDraft()
       .then((saved) => {
         if (cancelled || !saved) return;
+        lastSaved.current = { review: saved.review, view: saved.view };
         dispatch({ type: "reset", review: saved.review });
         setReviewPageType(saved.pageType);
         setDraftInfo({ pageType: saved.pageType, savedAt: saved.savedAt });
@@ -45,16 +48,22 @@ export default function App() {
   // Autosave after edits settle. Only a parsed or restored review becomes a draft.
   useEffect(() => {
     if (!reviewPageType) return;
-    const draft = { pageType: reviewPageType, view, savedAt: Date.now(), review };
     const timeout = setTimeout(() => {
-      saveDraft(draft)
+      const unchanged = lastSaved.current?.review === review && lastSaved.current?.view === view;
+      if (unchanged) return;
+      const sameReview = lastSaved.current?.review === review && draftInfo?.savedAt;
+      const savedAt = sameReview ? draftInfo.savedAt : Date.now();
+      saveDraft({ pageType: reviewPageType, view, savedAt, review })
         .then(() => {
-          if (extension.mounted.current) setDraftInfo({ pageType: reviewPageType, savedAt: draft.savedAt });
+          if (!extension.mounted.current) return;
+          lastSaved.current = { review, view };
+          setDraftInfo({ pageType: reviewPageType, savedAt });
         })
         .catch((error) => console.error("Draft saving error:", error));
     }, 300);
+    saveTimer.current = timeout;
     return () => clearTimeout(timeout);
-  }, [review, view, reviewPageType]);
+  }, [review, view, reviewPageType, draftInfo]);
 
   async function startExport() {
     if (extension.busy || readPhase === "reading" || !extension.pageType) return;
@@ -79,6 +88,7 @@ export default function App() {
         review: createReview(data, extension.pageType),
       });
       setReviewPageType(extension.pageType);
+      setRestored(false);
       setReadPhase(null);
       setView("exporting");
     } catch (error) {
@@ -104,6 +114,7 @@ export default function App() {
 
     dispatch({ type: "reset", review: createReview(data, page.pageType) });
     setReviewPageType(page.pageType);
+    setRestored(false);
     setExportResult(null);
     extension.setStatus("");
   }
@@ -128,6 +139,9 @@ export default function App() {
   }
 
   async function discardDraft() {
+    // Clear the pending autosave before storage removal so a queued write cannot resurrect the draft.
+    clearTimeout(saveTimer.current);
+    lastSaved.current = null;
     try {
       await clearDraft();
       if (!extension.mounted.current) return;

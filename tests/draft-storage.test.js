@@ -47,8 +47,15 @@ test("corrupted drafts load as null instead of crashing the popup", async () => 
     { pageType: "My Weird Page", view: "exporting", savedAt: 1, review: { courses: [], events: [] } },
     { pageType: CLASS_PAGE, view: "settings", savedAt: 1, review: { courses: [], events: [] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: "yesterday", review: { courses: [], events: [] } },
+    { pageType: CLASS_PAGE, view: "exporting", savedAt: NaN, review: { courses: [], events: [] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [], events: [{ room: "no id" }] } },
+    { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [], events: [{ id: "event-0" }] } },
+    { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [null], events: [] } },
+    {
+      pageType: CLASS_PAGE, view: "exporting", savedAt: 1,
+      review: { courses: [{ id: "course-0", code: "FIC 1101" }], events: [{ id: "event-0", courseId: "course-9" }] },
+    },
   ];
 
   for (const payload of cases) {
@@ -56,12 +63,18 @@ test("corrupted drafts load as null instead of crashing the popup", async () => 
     expect(await loadDraft()).toBeNull();
   }
 
-  expect(isValidDraft({ pageType: CLASS_PAGE, view: "main", savedAt: 1, review: { courses: [], events: [{ id: "event-0" }] } })).toBe(true);
+  expect(isValidDraft({
+    pageType: CLASS_PAGE, view: "main", savedAt: 1,
+    review: { courses: [{ id: "course-0", code: "FIC 1101" }], events: [{ id: "event-0", courseId: "course-0" }] },
+  })).toBe(true);
 });
 
 test("discard clears the stored draft", async () => {
   const data = mockDraftStorage();
-  await saveDraft({ pageType: CLASS_PAGE, view: "main", savedAt: 2, review: { courses: [], events: [{ id: "event-0" }] } });
+  await saveDraft({
+    pageType: CLASS_PAGE, view: "main", savedAt: 2,
+    review: { courses: [{ id: "course-0", code: "FIC 1101" }], events: [{ id: "event-0", courseId: "course-0" }] },
+  });
 
   await clearDraft();
   expect(await loadDraft()).toBeNull();

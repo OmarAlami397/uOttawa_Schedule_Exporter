@@ -32,6 +32,7 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
   const cancelRef = useRef(null);
   const refreshRef = useRef(null);
   const refreshPending = useRef(false);
+  const noticeFocus = useRef(false);
   const removalNoticeRef = useRef(null);
   const undoRef = useRef(null);
   const pendingFocus = useRef(null);
@@ -58,6 +59,8 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
   }, []);
 
   useLayoutEffect(() => {
+    if (!noticeFocus.current) return;
+    noticeFocus.current = false;
     if (!refreshing && refreshNotice) {
       refreshRef.current?.focus({ preventScroll: true });
     }
@@ -136,8 +139,10 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
       setAttempted(false);
       setExportError("");
       setSelectedWeek(null);
+      noticeFocus.current = true;
       setRefreshNotice({ message: "Schedule refreshed from the page.", error: false });
     } catch (error) {
+      noticeFocus.current = true;
       setRefreshNotice({
         message: `${error.message || "Could not refresh the schedule. Try again."} Your current review has been kept.`,
         error: true,
@@ -167,8 +172,8 @@ export default function ExportReview({ review, pageType, dispatch, onConfirm, on
         <BrandHeading as="h2" id="export-title" ref={headingRef} tabIndex={-1}>Review {isClass ? "class" : "exam"} schedule</BrandHeading>
         <p id="export-count" role="status" aria-live="polite">
           {review.courses.length} {review.courses.length === 1 ? "course" : "courses"} · {review.events.length} {isClass ? "recurring" : "exam"} {review.events.length === 1 ? "event" : "events"}
-          {savedAt && <span className="popup-saved-note"> · saved {savedAtLabel(savedAt)}</span>}
         </p>
+        {savedAt && <p className="popup-saved-note">Saved {savedAtLabel(savedAt)}</p>}
       </header>
       <div className="popup-refresh-tools">
         <p id="refresh-help">Re-read the schedule page and replace edits and removals.</p>

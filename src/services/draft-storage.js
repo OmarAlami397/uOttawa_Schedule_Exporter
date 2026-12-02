@@ -6,9 +6,13 @@ export function isValidDraft(draft) {
   if (!draft || typeof draft !== "object") return false;
   if (![CLASS_PAGE, EXAM_PAGE].includes(draft.pageType)) return false;
   if (draft.view !== "main" && draft.view !== "exporting") return false;
-  if (typeof draft.savedAt !== "number") return false;
-  if (!Array.isArray(draft.review?.courses) || !Array.isArray(draft.review?.events)) return false;
-  return draft.review.events.every((event) => typeof event?.id === "string");
+  if (!Number.isFinite(draft.savedAt)) return false;
+  const courses = draft.review?.courses;
+  const events = draft.review?.events;
+  if (!Array.isArray(courses) || !Array.isArray(events)) return false;
+  if (!courses.every((course) => typeof course?.id === "string" && typeof course?.code === "string")) return false;
+  const courseIds = new Set(courses.map((course) => course.id));
+  return events.every((event) => typeof event?.id === "string" && courseIds.has(event.courseId));
 }
 
 export function savedAtLabel(savedAt) {

@@ -100,7 +100,7 @@ export default function MainView({
               )}
               {draft ? (
                 <>
-                  <button type="button" className="primary popup-resume-draft" onClick={onResumeReview}>
+                  <button type="button" className="primary popup-resume-draft" disabled={busy} onClick={onResumeReview}>
                     Resume review
                   </button>
                   <div className="popup-draft-actions">
@@ -112,6 +112,11 @@ export default function MainView({
                     <button type="button" className="secondary popup-discard-draft" disabled={busy} onClick={onDiscard}>
                       Discard
                     </button>
+                    {needsRetry && (
+                      <button type="button" className="secondary popup-retry" disabled={busy} onClick={onRetry}>
+                        {phase === "unsupported" ? "Check again" : "Try again"}
+                      </button>
+                    )}
                   </div>
                 </>
               ) : ready ? (
