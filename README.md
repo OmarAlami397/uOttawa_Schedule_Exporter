@@ -21,7 +21,7 @@ A Chrome extension that turns your uoZone class or exam schedule into an iCalend
 3. Open **Weekly preview** to check meeting times and overlaps. Select an event to edit it. An overlap can be exported. If an event is missing a required detail, such as a class weekday, correct or remove it before exporting.
 4. Select **Create .ICS file**. The confirmation shows the event count and filename, either `uOttawa_Class_Schedule.ics` or `uOttawa_Exam_Schedule.ics`. Use your calendar's import option to select that file and the destination calendar. To export both schedules, repeat the steps on the other page.
 
-**Edits save automatically.** Closing the popup keeps your review. Reopen it and select **Resume review** to continue or **Discard** to delete the saved review. With a schedule page open, **Start a new review** replaces it with a fresh read. After a download, **Back to review** lets you continue editing. **Refresh courses** or **Refresh exams** reads the active schedule again and replaces your edits and removals if the refresh succeeds.
+**Edits save automatically.** Closing the popup keeps your review. Reopen it to pick up where you left off. From the menu, select **Resume review** to continue or **Discard** to delete the saved review. With a schedule page open, **Start a new review** replaces it with a fresh read. After a download, **Back to review** lets you continue editing. **Refresh courses** or **Refresh exams** reads the active schedule again and replaces your edits and removals if the refresh succeeds.
 
 Google sign-in is optional. The extension creates the file locally and works while signed out of Google. Direct Google Calendar export is disabled. To add events to Google Calendar, import the downloaded file.
 

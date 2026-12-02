@@ -45,6 +45,8 @@ export default function MainView({
   const accountActionRef = useRef(null);
   const resultHeadingRef = useRef(null);
   const accountFocusRequested = useRef(false);
+  const statusRef = useRef(null);
+  const prevDraft = useRef(draft);
 
   useLayoutEffect(() => {
     if (exportResult) resultHeadingRef.current?.focus();
@@ -55,6 +57,15 @@ export default function MainView({
     accountActionRef.current?.focus();
     accountFocusRequested.current = false;
   }, [user]);
+
+  // Discarding unmounts the draft buttons, so focus moves to the status message.
+  useLayoutEffect(() => {
+    const hadDraft = prevDraft.current;
+    prevDraft.current = draft;
+    if (hadDraft && !draft && status) {
+      statusRef.current?.focus({ preventScroll: true });
+    }
+  }, [draft]);
 
   function changeAccount(action) {
     accountFocusRequested.current = true;
@@ -135,7 +146,7 @@ export default function MainView({
         </>
       )}
 
-      {!waiting && status && <p className="popup-session-status" role="status">{status}</p>}
+      {!waiting && status && <p className="popup-session-status" role="status" tabIndex={-1} ref={statusRef}>{status}</p>}
       {!waiting && saveError && <p className="export-error" role="alert">{saveError}</p>}
 
       {!waiting && (

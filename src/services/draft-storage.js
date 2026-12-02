@@ -10,9 +10,12 @@ export function isValidDraft(draft) {
   const courses = draft.review?.courses;
   const events = draft.review?.events;
   if (!Array.isArray(courses) || !Array.isArray(events)) return false;
-  if (!courses.every((course) => typeof course?.id === "string" && typeof course?.code === "string")) return false;
+  if (!courses.every((course) => typeof course?.id === "string" && typeof course?.code === "string"
+    && typeof course?.courseName === "string")) return false;
   const courseIds = new Set(courses.map((course) => course.id));
-  return events.every((event) => typeof event?.id === "string" && courseIds.has(event.courseId));
+  // Values rendered directly must stay strings so a damaged draft cannot crash the popup.
+  return events.every((event) => typeof event?.id === "string" && courseIds.has(event.courseId)
+    && typeof event?.courseCode === "string" && typeof event?.component === "string" && typeof event?.examType === "string");
 }
 
 export function savedAtLabel(savedAt) {

@@ -107,6 +107,6 @@ Reviews persist in `chrome.storage.local` under the `draftReview` key; reopening
 
 `PLAN.md`, when present, is an ignored local roadmap. Consult it for relevant
 feature work, but verify implementation in source; unchecked items are planned,
-not existing features. Its next stages cover exclusions and saved drafts/reset.
+not existing features. Its next stage covers exclusions.
 Keep installation and export instructions in [the README](README.md).
 Do not add `PLAN.md` to version control as part of routine changes.

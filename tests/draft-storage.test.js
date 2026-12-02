@@ -18,6 +18,16 @@ function mockDraftStorage(initial = {}) {
   return data;
 }
 
+function linkedDraft(eventPatch = {}, coursePatch = {}) {
+  return {
+    pageType: CLASS_PAGE, view: "exporting", savedAt: 1,
+    review: {
+      courses: [{ id: "course-0", code: "FIC 1101", courseName: "Intro", ...coursePatch }],
+      events: [{ id: "event-0", courseId: "course-0", courseCode: "FIC 1101-A01", component: "Lecture", examType: "", ...eventPatch }],
+    },
+  };
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 test("reopening the popup restores edits, removals and expansion state from the saved draft", async () => {
@@ -51,10 +61,10 @@ test("corrupted drafts load as null instead of crashing the popup", async () => 
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [], events: [{ room: "no id" }] } },
     { pageType: CLASS_PAGE, view: "exporting", savedAt: 1, review: { courses: [null], events: [] } },
-    {
-      pageType: CLASS_PAGE, view: "exporting", savedAt: 1,
-      review: { courses: [{ id: "course-0", code: "FIC 1101" }], events: [{ id: "event-0", courseId: "course-9" }] },
-    },
+    linkedDraft({ courseId: "course-9" }),
+    linkedDraft({ courseCode: 123 }),
+    linkedDraft({ component: {} }),
+    linkedDraft({}, { courseName: {} }),
   ];
 
   for (const payload of cases) {
@@ -64,7 +74,10 @@ test("corrupted drafts load as null instead of crashing the popup", async () => 
 
   expect(isValidDraft({
     pageType: CLASS_PAGE, view: "main", savedAt: 1,
-    review: { courses: [{ id: "course-0", code: "FIC 1101" }], events: [{ id: "event-0", courseId: "course-0" }] },
+    review: {
+      courses: [{ id: "course-0", code: "FIC 1101", courseName: "Intro" }],
+      events: [{ id: "event-0", courseId: "course-0", courseCode: "FIC 1101-A01", component: "Lecture", examType: "" }],
+    },
   })).toBe(true);
 });
 
