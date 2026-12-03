@@ -30,17 +30,25 @@ export default function MainView({
   onStart,
   onRetry,
   exportResult,
+  draft,
+  draftPageType,
+  onDiscard,
   onResumeReview,
+  saveError,
+  discarding,
 }) {
   const { user, pageType, busy, status, signIn, signOut } = extension;
   const waiting = phase === "checking" || phase === "reading";
   const ready = phase === "ready" && Boolean(pageType);
   const needsRetry = ["unsupported", "check-error", "error", "empty"].includes(phase);
+  const retryLabel = phase === "unsupported" ? "Check again" : "Try again";
   const copy = detectionCopy(phase, pageType);
   const isClassExport = exportResult?.pageType === CLASS_PAGE;
   const accountActionRef = useRef(null);
   const resultHeadingRef = useRef(null);
   const accountFocusRequested = useRef(false);
+  const statusRef = useRef(null);
+  const discardFocusRequested = useRef(false);
 
   useLayoutEffect(() => {
     if (exportResult) resultHeadingRef.current?.focus();
@@ -51,6 +59,13 @@ export default function MainView({
     accountActionRef.current?.focus();
     accountFocusRequested.current = false;
   }, [user]);
+
+  // Discarding unmounts the draft buttons, so focus moves to the status message.
+  useLayoutEffect(() => {
+    if (!discardFocusRequested.current || !status) return;
+    discardFocusRequested.current = false;
+    statusRef.current?.focus({ preventScroll: true });
+  }, [status]);
 
   function changeAccount(action) {
     accountFocusRequested.current = true;
@@ -90,7 +105,31 @@ export default function MainView({
 
           {!waiting && (
             <div className="button-container">
-              {ready ? (
+              {draft ? (
+                <>
+                  <p className="popup-draft-meta">
+                    {draftPageType === CLASS_PAGE ? "Class schedule" : "Exam schedule"} · saved {draft.label}
+                  </p>
+                  <button type="button" className="primary popup-resume-draft" disabled={busy || discarding} onClick={onResumeReview}>
+                    Resume review
+                  </button>
+                  <div className="popup-draft-actions">
+                    {ready && (
+                      <button type="button" className="secondary popup-new-review" disabled={busy || discarding} onClick={onStart}>
+                        Start a new review
+                      </button>
+                    )}
+                    <button type="button" className="secondary popup-discard-draft" disabled={busy || discarding} onClick={() => { discardFocusRequested.current = true; onDiscard(); }}>
+                      Discard
+                    </button>
+                    {needsRetry && (
+                      <button type="button" className="secondary popup-retry" disabled={busy || discarding} onClick={onRetry}>
+                        {retryLabel}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : ready ? (
                 <>
                   <button id="exportAsICSButton" type="button" className="primary" disabled={busy} onClick={onStart}>
                     Review schedule
@@ -99,7 +138,7 @@ export default function MainView({
                 </>
               ) : needsRetry ? (
                 <button type="button" className="primary popup-retry" disabled={busy} onClick={onRetry}>
-                  {phase === "unsupported" ? "Check again" : "Try again"}
+                  {retryLabel}
                 </button>
               ) : null}
             </div>
@@ -107,7 +146,8 @@ export default function MainView({
         </>
       )}
 
-      {!waiting && status && <p className="popup-session-status" role="status">{status}</p>}
+      {!waiting && status && <p className="popup-session-status" role="status" tabIndex={-1} ref={statusRef}>{status}</p>}
+      {!waiting && saveError && <p className="export-error" role="alert">{saveError}</p>}
 
       {!waiting && (
         <section className="popup-account" aria-labelledby="popup-account-heading">

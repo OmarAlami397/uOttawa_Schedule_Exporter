@@ -6,7 +6,7 @@ and preview events in a React popup, and downloads an ICS calendar file.
 
 Google sign-in/sign-out is implemented. Direct Google Calendar export is disabled;
 keep it disabled unless the requested work explicitly includes implementing it.
-Reviews currently live in memory; closing the popup loses edits.
+Reviews persist in `chrome.storage.local` under the `draftReview` key; reopening the popup restores the saved review.
 
 ## Setup and commands
 
@@ -25,7 +25,7 @@ Reviews currently live in memory; closing the popup loses edits.
 ## Code map
 
 - `popup.html` and `src/main.jsx`: popup entry point; React runs in Strict Mode.
-- `src/App.jsx`: main/review navigation, parsing, export, and success feedback.
+- `src/App.jsx`: main/review navigation, parsing, export, success feedback, and draft restore/autosave/discard.
 - `src/hooks/useExtension.js`: active-tab schedule detection, initialization,
   Google authentication actions, and status messages.
 - `src/services/schedule-page.js` checks the active tab and looks for a supported
@@ -46,6 +46,9 @@ Reviews currently live in memory; closing the popup loses edits.
   and triggers a file download. Returns the number of exported events, or zero.
 - `src/services/google-auth.js`: Chrome identity OAuth flow, user-info lookup,
   and auth storage/revocation. Auth keys are `authToken` and `userInfo`.
+- `src/services/draft-storage.js`: validates, saves, loads, and clears the saved
+  review draft in `chrome.storage.local`. The `draftReview` key stays separate
+  from the auth keys.
 - `src/components/`: main view, review editor, weekly preview, cards, and editable
   fields. `src/styles/popup.css` imports the base, menu, schedule review,
   event editor, and weekly calendar styles.
@@ -78,7 +81,7 @@ Reviews currently live in memory; closing the popup loses edits.
 - Preserve keyboard navigation, focus restoration, labeled fields, accessible
   tabs, and validation feedback when editing the review UI. Invalid events should
   produce useful feedback; do not report success or download an empty calendar.
-- Preserve Google sign-in/sign-out and keep future draft storage separate from
+- Preserve Google sign-in/sign-out and keep draft storage separate from
   authentication keys. Never log or commit access tokens or personal schedules.
 - Keep changes focused and reuse the current structure and dependencies unless
   there is a concrete need for an addition. Edit source files, not generated
@@ -104,6 +107,6 @@ Reviews currently live in memory; closing the popup loses edits.
 
 `PLAN.md`, when present, is an ignored local roadmap. Consult it for relevant
 feature work, but verify implementation in source; unchecked items are planned,
-not existing features. Its next stages cover exclusions and saved drafts/reset.
+not existing features. Its next stage covers exclusions.
 Keep installation and export instructions in [the README](README.md).
 Do not add `PLAN.md` to version control as part of routine changes.

@@ -83,6 +83,19 @@ export function createReview(data, pageType) {
   return { courses: [...courses.values()], events };
 }
 
+export function isValidReviewRecords(review) {
+  const courses = review?.courses;
+  const events = review?.events;
+  if (!Array.isArray(courses) || !Array.isArray(events)) return false;
+  if (!courses.every((course) => typeof course?.id === "string" && typeof course?.code === "string"
+    && typeof course?.courseName === "string")) return false;
+  const courseIds = new Set(courses.map((course) => course.id));
+  // Values rendered directly must stay strings so a restored draft cannot crash rendering.
+  return events.every((event) => typeof event?.id === "string" && courseIds.has(event.courseId)
+    && typeof event?.courseCode === "string" && typeof event?.component === "string"
+    && typeof event?.examType === "string" && typeof event?.room === "string");
+}
+
 export function eventsWithCourseNames(review) {
   const courses = new Map(review.courses.map((course) => [course.id, course]));
   return review.events.map((event) => ({ ...event, courseName: courses.get(event.courseId).courseName }));
