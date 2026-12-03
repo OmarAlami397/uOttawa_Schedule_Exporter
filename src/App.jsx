@@ -23,6 +23,7 @@ export default function App() {
   const [exportResult, setExportResult] = useState(null);
   const [reviewPageType, setReviewPageType] = useState(null);
   const [draftInfo, setDraftInfo] = useState(null);
+  const [savedLabel, setSavedLabel] = useState(null);
   const [restored, setRestored] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [discarding, setDiscarding] = useState(false);
@@ -42,7 +43,9 @@ export default function App() {
         lastSaved.current = { review: saved.review, view: saved.view, savedAt: saved.savedAt };
         dispatch({ type: "reset", review: saved.review });
         setReviewPageType(saved.pageType);
-        setDraftInfo({ label: savedAtLabel(saved.savedAt) });
+        const label = savedAtLabel(saved.savedAt);
+        setDraftInfo({ label });
+        setSavedLabel(label);
         setRestored(true);
         setView(saved.view);
       })
@@ -69,12 +72,15 @@ export default function App() {
         .then(() => {
           if (!extension.mounted.current || !ownsReview.current) return;
           lastSaved.current = { review, view, savedAt: draft.savedAt };
-          setDraftInfo({ label: savedAtLabel(draft.savedAt) });
+          const label = savedAtLabel(draft.savedAt);
+          setDraftInfo({ label });
+          setSavedLabel(label);
           setSaveError("");
         })
         .catch((error) => {
           console.error("Draft saving error:", error);
           if (extension.mounted.current && ownsReview.current) {
+            setSavedLabel(null);
             setSaveError("Couldn't save your review. Closing the popup may lose your edits.");
           }
         });
@@ -118,6 +124,8 @@ export default function App() {
         review: createReview(data, extension.pageType),
       });
       setReviewPageType(extension.pageType);
+      setSavedLabel(null);
+      setSaveError("");
       setRestored(false);
       ownsReview.current = true;
       setReadPhase(null);
@@ -145,6 +153,8 @@ export default function App() {
 
     dispatch({ type: "reset", review: createReview(data, page.pageType) });
     setReviewPageType(page.pageType);
+    setSavedLabel(null);
+    setSaveError("");
     setRestored(false);
     setExportResult(null);
     extension.setStatus("");
@@ -184,6 +194,7 @@ export default function App() {
       if (!extension.mounted.current) return;
       dispatch({ type: "reset", review: emptyReview });
       setDraftInfo(null);
+      setSavedLabel(null);
       setReviewPageType(null);
       setRestored(false);
       setSaveError("");
@@ -218,7 +229,7 @@ export default function App() {
       review={review}
       pageType={reviewPageType}
       dispatch={dispatch}
-      savedLabel={draftInfo?.label}
+      savedLabel={savedLabel}
       restored={restored}
       saveError={saveError}
       lastRemoval={lastRemoval}
